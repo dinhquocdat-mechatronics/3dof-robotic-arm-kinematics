@@ -1,111 +1,114 @@
-# 3dof-robotic-arm-kinematics
-# 3-DOF Robotic Arm — Kinematic & Dynamic Modeling
+# 3-DOF Robotic Arm — Kinematic & Dynamic Modeling and Computed-Torque Control
 
-<!-- TODO: Thay ảnh demo/kết quả nổi bật nhất của bạn vào đây, đặt trong thư mục /images -->
-![Robotic Arm Simulation](images/arm_demo.png)
+![MATLAB](https://img.shields.io/badge/MATLAB-R2016b%2B-0076A8)
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB)
+![Lab](https://img.shields.io/badge/RATECT%20Lab-HCMUTE-8B0000)
 
-## Overview
+Modeling and control of a 3-DOF articulated arm (R⊥R∥R: base yaw, shoulder pitch, elbow pitch),
+developed at the **Robot & AI Technology Convergence Laboratory (RATECT Lab), HCMUTE**.
+The same arm model is the basis of a journal manuscript, a mechatronics course project and
+a graduation thesis (see [Related work](#related-work)).
 
-This project presents the kinematic and dynamic modeling of a 3-DOF robotic
-arm, developed as part of research at the **Robot & AI Technology Convergence
-Laboratory (RATECT Lab)**. The work focuses on optimizing joint torque and
-path planning for automated pick-and-place / manipulation tasks, with motion
-simulated and validated in MATLAB/Simulink prior to physical deployment.
+![Arm geometry](figures/arm_3d.png)
 
-## Background
-The project was carried out at RATECT Lab (2025–Current) to explore control
-and motion-planning strategies for low-DOF manipulators used in automated
-systems, with techniques directly transferable to industrial robotics and
-electric-vehicle assembly automation.
+## 1. Kinematics
 
-## Objectives
+Denavit–Hartenberg parameters (L₁ = 0.20 m, L₂ = 0.18 m, d₁ = 0.10 m):
 
-- Derive the forward and inverse kinematic models of a 3-DOF robotic arm
-- Build a dynamic model to analyze and optimize joint torque requirements
-- Design a path-planning strategy for smooth, accurate end-effector motion
-- Simulate and validate motion to minimize overshoot and ensure smooth
-  acceleration profiles before physical deployment
+| Joint i | θᵢ | dᵢ | aᵢ | αᵢ |
+|---|---|---|---|---|
+| 1 (base yaw) | θ₁ | d₁ | 0 | 90° |
+| 2 (shoulder) | θ₂ | 0 | L₁ | 0 |
+| 3 (elbow) | θ₃ | 0 | L₂ | 0 |
 
-## Technical Approach
-
-### 1. Kinematic Modeling
-- Defined the arm's geometry and joint configuration
-- Derived forward kinematics to map joint angles to end-effector position
-- Derived inverse kinematics to compute joint angles for a desired end-effector pose
-
-### 2. Dynamic Modeling
-- Modeled link inertia, mass distribution, and gravitational/Coriolis effects
-- Computed joint torque requirements across the workspace
-- Identified and optimized configurations that minimize peak torque demand
-
-### 3. Path & Trajectory Planning
-- Generated joint-space trajectories for point-to-point motion
-- Applied trajectory smoothing to avoid abrupt velocity/acceleration changes
-
-### 4. Simulation & Validation
-- Simulated full arm motion in MATLAB/Simulink
-- Verified positional accuracy at the end-effector
-- Evaluated overshoot and acceleration smoothness across test trajectories
-
-## Tools & Technologies
-
-| Category | Tools |
-|---|---|
-| Modeling & Simulation | MATLAB, Simulink |
-| Control | PID / trajectory tracking |
-| CAD (if applicable) | SolidWorks |
-| Math reference | Denavit–Hartenberg convention |
-
-## Results
-
-<!-- TODO: Chèn ảnh/đồ thị thật của bạn — đây là phần nhà tuyển dụng xem nhiều nhất -->
-
-| Metric | Result |
-|---|---|
-| End-effector position accuracy |  ±5 mm |
-| Overshoot |  10.5% |
-| Peak joint torque |  5% |
-
-![Joint Torque Profile](images/torque_profile.png)
-![End-Effector Trajectory](images/trajectory.png)
-
-## Repository Structure
+Forward kinematics, with horizontal reach r = L₁cos θ₂ + L₂cos(θ₂+θ₃):
 
 ```
-3dof-robotic-arm-kinematics/
-├── README.md
-├── images/
-│   ├── arm_demo.png
-│   ├── torque_profile.png
-│   └── trajectory.png
-├── src/
-│   ├── forward_kinematics.m
-│   ├── inverse_kinematics.m
-│   ├── dynamics_model.m
-│   └── trajectory_planning.m
-├── models/
-│   └── arm_simulation.slx
-└── docs/
-    └── derivation_notes.pdf   (optional: hand derivations / report)
+p = [ r·cos θ₁ ,  r·sin θ₁ ,  d₁ + L₁ sin θ₂ + L₂ sin(θ₂+θ₃) ]ᵀ
 ```
 
-## How to Run
+The 3×3 position Jacobian `jac3.m` is derived analytically. It loses rank when the arm is fully
+stretched or folded (sin θ₃ = 0) and when the tool point lies on the base axis (r = 0);
+the smallest singular value σ_min(J) is used to monitor the distance to these singularities.
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/<your-username>/3dof-robotic-arm-kinematics.git
-   ```
-2. Open MATLAB and navigate to the project folder
-3. Run `src/forward_kinematics.m` and `src/inverse_kinematics.m` to verify the kinematic models
-4. Open `models/arm_simulation.slx` in Simulink and click **Run** to view the full motion simulation
+## 2. Dynamics
 
-## Key Learnings / Future Work
+Euler–Lagrange model, derived symbolically in MATLAB:
 
-<!-- TODO: Viết 2-3 ý bạn rút ra được, hoặc hướng phát triển tiếp theo -->
-- Insight gained about torque–trajectory trade-offs
-- Potential next step: extend to a 6-DOF arm or add real-time control via STM32
+```
+M(θ)·θ̈ + C(θ, θ̇)·θ̇ + G(θ) = τ
+```
+
+`M_func.m`, `C_func.m`, `G_func.m` are generated by the Symbolic Math Toolbox (C from Christoffel
+symbols). Checks: M is symmetric positive definite and Ṁ − 2C is skew-symmetric
+(numerical residual < 10⁻¹⁰ at random states).
+
+## 3. Computed-torque control on a figure-8 path
+
+`demo_ctc_figure8.m` generates a figure-8 (Lissajous) path for the tool point, converts it to joint
+references with damped-least-squares inverse kinematics, and tracks it with
+
+```
+τ = M(θ)(θ̈ᵣ + K_d ė + K_p e) + C(θ, θ̇)θ̇ + G(θ),    K_p = 100, K_d = 20
+```
+
+![CTC tracking on a figure-8 path](figures/demo_ctc_figure8.png)
+
+| Case (simulation, t ≥ 1 s) | Joint RMSE θ₁ / θ₂ / θ₃ | Max tool-point error |
+|---|---|---|
+| Nominal model | 6.5·10⁻⁵ / 5.4·10⁻⁵ / 6.2·10⁻⁵ rad | 0.04 mm |
+| Camera 20 % heavier (unknown to the controller) | 7.1·10⁻⁵ / 7.5·10⁻³ / 3.6·10⁻² rad | 8.2 mm |
+
+With an exact model CTC tracks almost perfectly; a small payload error leaves a steady
+gravity-induced error on the shoulder and elbow. This is why the follow-up work uses
+**CTC with integral action**.
+
+## Repository structure
+
+```
+.
+├── matlab/
+│   ├── demo_ctc_figure8.m     # figure-8 path, DLS inverse kinematics, CTC, RK4 simulation
+│   └── lib/
+│       ├── arm_params.m       # geometry and inertia
+│       ├── fk3.m              # forward kinematics
+│       ├── jac3.m             # analytic 3x3 position Jacobian
+│       ├── M_func.m           # inertia matrix      (symbolic, generated)
+│       ├── C_func.m           # Coriolis matrix     (symbolic, generated)
+│       └── G_func.m           # gravity vector      (symbolic, generated)
+├── python/
+│   ├── arm_model.py           # the same model in NumPy
+│   └── demo_ctc_figure8.py    # Python twin of the demo (produced the figure)
+└── figures/
+```
+
+## How to run
+
+**MATLAB** (R2016b or later):
+```matlab
+cd matlab
+demo_ctc_figure8
+```
+
+**Python** (3.10+):
+```bash
+pip install numpy matplotlib
+cd python
+python demo_ctc_figure8.py
+```
+
+## Related work
+
+| Project | Status | Content |
+|---|---|---|
+| [Singularity-aware velocity governor — showcase](https://github.com/dinhquocdat-mechatronics/singularity-governor-3dof-showcase) | Journal manuscript in preparation (with Dr. Thien M. Tran) | DLS damping and path-speed selection near singularities, certified against link-length errors; CTC with integral action; Simscape cross-check |
+| [Fuzzy-PD control of a 3-DOF planar arm](https://github.com/dinhquocdat-mechatronics/Robot_3dof_fuzzy_PDcontroller) | Completed | Mamdani Fuzzy-PD (7×7 rules) in Simulink/Stateflow |
+| Mechatronics course project | In progress (Dec 2026) | GA-tuned Fuzzy-PID compared with PID, LQR and CTC on this arm |
+| Graduation thesis: mobile manipulator | In progress (2026–2027) | Mobile base + 3-DOF arm + object detection and grasping (ROS 2, STM32, Raspberry Pi 4); my part: system architecture, kinematics, control |
 
 ## Author
 
-**Dinh Quoc Dat** — Mechatronics Engineering Student, HCMUTE
-📧 datquocdinh.mechatronics@gmail.com | [LinkedIn](https://linkedin.com/in/dinh-quoc-dat-056329415)
+**Dinh Quoc Dat** — Mechatronics Engineering, HCMUTE · Undergraduate researcher, RATECT Lab
+datquocdinh.mechatronics@gmail.com · [LinkedIn](https://www.linkedin.com/in/dinh-quoc-dat-056329415/)
+
+Released under the MIT License.
