@@ -101,7 +101,7 @@ python demo_ctc_figure8.py
 
 | Project | Status | Content |
 |---|---|---|
-| [Singularity-aware velocity governor — showcase](https://github.com/dinhquocdat-mechatronics/singularity-governor-3dof-showcase) | Journal manuscript in preparation (with Dr. Thien M. Tran) | DLS damping and path-speed selection near singularities, certified against link-length errors; CTC with integral action; Simscape cross-check |
+| [Singularity-aware velocity control — showcase](https://github.com/dinhquocdat-mechatronics/singularity-governor-3dof-showcase) | Journal manuscript in preparation (with Dr. Thien M. Tran) | Velocity control near kinematic singularities under model uncertainty; CTC with integral action; Simscape Multibody cross-check |
 | [Fuzzy-PD control of a 3-DOF planar arm](https://github.com/dinhquocdat-mechatronics/Robot_3dof_fuzzy_PDcontroller) | Completed | Mamdani Fuzzy-PD (7×7 rules) in Simulink/Stateflow |
 | Mechatronics course project | In progress (Dec 2026) | GA-tuned Fuzzy-PID compared with PID, LQR and CTC on this arm |
 | Graduation thesis: mobile manipulator | In progress (2026–2027) | Mobile base + 3-DOF arm + object detection and grasping (ROS 2, STM32, Raspberry Pi 4); my part: system architecture, kinematics, control |
